@@ -62,6 +62,7 @@ BasicControls.ComboBox {
         height: Style.standardPrimaryButtonHeight
         highlighted: root.highlightedIndex === index
         checkState: model.isSelected ? Qt.Checked : Qt.Unchecked
+        Accessible.name: delegateItem.model.name
 
         contentItem: Text {
             text: delegateItem.model.name

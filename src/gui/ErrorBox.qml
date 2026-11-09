@@ -56,6 +56,7 @@ Item {
         }
 
         Button {
+            objectName: "errorBoxCloseButton"
             Layout.preferredWidth: Style.iconButtonWidth
             Layout.preferredHeight: Style.iconButtonWidth
 
@@ -65,6 +66,8 @@ Item {
 
             visible: errorBox.showCloseButton
             enabled: visible
+
+            Accessible.name: qsTr("Close error message")
 
             onClicked: errorBox.closeButtonClicked()
         }

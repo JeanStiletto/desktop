@@ -25,6 +25,9 @@ WizardItemDelegate {
 
     readonly property bool pending: !!root.share && root.share.state === Share.Draft
 
+    Accessible.name: titleLabel.text
+    Accessible.description: subtitleLabel.text
+
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     contentItem: RowLayout {
         spacing: Style.standardSpacing
@@ -42,6 +45,8 @@ WizardItemDelegate {
             spacing: 0
 
             EnforcedPlainTextLabel {
+                id: titleLabel
+
                 Layout.fillWidth: true
                 text: {
                     if (root.publicLink) {
@@ -63,6 +68,8 @@ WizardItemDelegate {
             }
 
             EnforcedPlainTextLabel {
+                id: subtitleLabel
+
                 Layout.fillWidth: true
                 text: {
                     if (root.pending) {

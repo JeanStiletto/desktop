@@ -22,6 +22,9 @@ WizardItemDelegate {
 
     signal actionRequested
 
+    Accessible.name: root.title
+    Accessible.description: root.subtitle
+
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     contentItem: RowLayout {
         spacing: Style.standardSpacing

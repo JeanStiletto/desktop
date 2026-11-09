@@ -73,8 +73,11 @@ ColumnLayout {
 
             required property var model
 
+            objectName: "recipientRow"
             width: ListView.view.width
             hoverEnabled: true
+            Accessible.name: recipientDelegate.model.label
+            Accessible.description: recipientDetailsLabel.text
 
             contentItem: RowLayout {
                 spacing: Style.standardSpacing
@@ -98,6 +101,8 @@ ColumnLayout {
                     }
 
                     EnforcedPlainTextLabel {
+                        id: recipientDetailsLabel
+
                         Layout.fillWidth: true
                         text: {
                             const details = []
@@ -194,7 +199,10 @@ ColumnLayout {
 
     WizardComboBox {
         id: permissionPresetSelector
+
+        objectName: "permissionPresetSelector"
         Layout.fillWidth: true
+        Accessible.name: qsTr("Permissions")
 
         readonly property var presetValues: ["OC\\Core\\Sharing\\Permission\\ViewSharePermissionPreset", "OC\\Core\\Sharing\\Permission\\EditSharePermissionPreset", ""]
         readonly property int selectedPresetIndex: {

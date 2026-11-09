@@ -25,6 +25,11 @@ Loader {
         return model.required ? qsTr("%1 (required)").arg(model.label) : model.label
     }
 
+    function optionalSwitchName(): string {
+        //: Accessible name of the switch that turns an optional share setting on or off. %1 is the setting's label, for example "Expiration date".
+        return qsTr("Enable %1").arg(model.label)
+    }
+
     readonly property bool optionalField: !!model.advanced && !model.required
     readonly property bool multilineField: typeof model.property === "string"
         && (model.property === "note-property" || model.property.endsWith("\\NoteProperty"))
@@ -97,10 +102,12 @@ Loader {
                 WizardTextField {
                     id: dateField
 
+                    objectName: "dateFieldControl"
                     Layout.fillWidth: true
                     enabled: parent.fieldEnabled
                     text: instantiator.model.value ?? ""
                     placeholderText: instantiator.model.placeholder || qsTr("YYYY-MM-DD")
+                    Accessible.name: instantiator.labelText()
                     inputMethodHints: Qt.ImhDate
 
                     property bool withinMinimum: !instantiator.model.minimum || !text || Date.parse(text) > Date.parse(instantiator.model.minimum)
@@ -115,6 +122,7 @@ Loader {
                 SwitchDelegate {
                     objectName: "optionalFieldSwitch"
                     background: null
+                    Accessible.name: instantiator.optionalSwitchName()
                     visible: instantiator.optionalField
                     checked: parent.fieldEnabled
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -150,7 +158,9 @@ Loader {
                 WizardComboBox {
                     id: enumSelector
 
+                    objectName: "enumFieldControl"
                     Layout.fillWidth: true
+                    Accessible.name: instantiator.labelText()
                     enabled: parent.fieldEnabled
                     model: instantiator.model.validValues.map(value => ({
                                 "name": value,
@@ -167,6 +177,7 @@ Loader {
                 SwitchDelegate {
                     objectName: "optionalFieldSwitch"
                     background: null
+                    Accessible.name: instantiator.optionalSwitchName()
                     visible: instantiator.optionalField
                     checked: parent.fieldEnabled
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -203,10 +214,14 @@ Loader {
                 WizardTextField {
                     id: passwordField
 
+                    objectName: "passwordFieldControl"
                     Layout.fillWidth: true
                     enabled: parent.fieldEnabled
                     text: instantiator.model.value ?? ""
-                    placeholderText: instantiator.model.placeholder
+                    // QTBUG-84549: Qt drops the accessible name of password fields on Windows, but
+                    // screen readers still announce the placeholder, so it must never be empty.
+                    placeholderText: instantiator.model.placeholder || instantiator.labelText()
+                    Accessible.name: instantiator.labelText()
                     echoMode: TextInput.Password
 
                     onEditingFinished: {
@@ -217,6 +232,7 @@ Loader {
                 SwitchDelegate {
                     objectName: "optionalFieldSwitch"
                     background: null
+                    Accessible.name: instantiator.optionalSwitchName()
                     visible: instantiator.optionalField
                     checked: parent.fieldEnabled
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -258,6 +274,7 @@ Loader {
                     enabled: parent.fieldEnabled
                     text: instantiator.model.value ?? ""
                     placeholderText: instantiator.model.placeholder
+                    Accessible.name: instantiator.labelText()
                     maximumLength: instantiator.model.maximum ?? 32767
 
                     property bool valid: (!instantiator.model.required || text.length > 0) && (!instantiator.model.minimum || text.length >= instantiator.model.minimum)
@@ -270,6 +287,7 @@ Loader {
                 SwitchDelegate {
                     objectName: "optionalFieldSwitch"
                     background: null
+                    Accessible.name: instantiator.optionalSwitchName()
                     visible: instantiator.optionalField
                     checked: parent.fieldEnabled
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
@@ -318,6 +336,7 @@ Loader {
                     enabled: parent.fieldEnabled
                     text: instantiator.model.value ?? ""
                     placeholderText: instantiator.model.placeholder
+                    Accessible.name: instantiator.labelText()
 
                     property bool valid: (!instantiator.model.required || text.length > 0) && (!instantiator.model.minimum || text.length >= instantiator.model.minimum)
 
@@ -329,6 +348,7 @@ Loader {
                 SwitchDelegate {
                     objectName: "optionalFieldSwitch"
                     background: null
+                    Accessible.name: instantiator.optionalSwitchName()
                     visible: instantiator.optionalField
                     checked: parent.fieldEnabled
                     Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
