@@ -936,6 +936,20 @@ private Q_SLOTS:
         QCOMPARE(errorSpy.count(), 1);
     }
 
+    void reportsRepeatedErrorAgain()
+    {
+        AccountWizardController controller;
+        QSignalSpy reportedSpy(&controller, &AccountWizardController::errorReported);
+
+        controller.setServerUrl(QStringLiteral("https://cloud.example"));
+        controller.setProxyMode(2);
+        controller.submitServerUrl();
+        controller.submitServerUrl();
+
+        QCOMPARE(reportedSpy.count(), 2);
+        QCOMPARE(reportedSpy.at(1).at(0).toString(), QStringLiteral("Proxy settings are incomplete."));
+    }
+
     void validatesManualProxyConfiguration()
     {
         AccountWizardController controller;

@@ -2021,6 +2021,9 @@ void AccountWizardController::setAuthPolling(bool authPolling)
 
 void AccountWizardController::setErrorText(const QString &errorText)
 {
+    if (!errorText.isEmpty()) {
+        Q_EMIT errorReported(errorText);
+    }
     if (_errorText == errorText) {
         return;
     }

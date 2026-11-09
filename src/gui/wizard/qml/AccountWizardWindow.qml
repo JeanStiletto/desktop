@@ -25,7 +25,7 @@ WizardStyledWindow {
     minimumWidth: Math.max(Style.accountWizardWidth, wizardFrame.implicitWidth)
     minimumHeight: wizardFrame.implicitHeight
 
-    title: ""
+    title: qsTr("Add account")
     function defaultHeightForCurrentStep() {
         return controller && controller.currentStep === AccountWizardController.SyncOptionsStep
             ? syncOptionsHeight
@@ -84,6 +84,11 @@ WizardStyledWindow {
 
         function onCurrentStepChanged() {
             root.height = root.defaultHeightForCurrentStep()
+        }
+
+        // Pages show the error as plain text without moving focus, so screen readers would miss it.
+        function onErrorReported(errorText) {
+            root.contentItem.Accessible.announce(errorText)
         }
     }
 

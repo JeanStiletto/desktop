@@ -230,6 +230,8 @@ Q_SIGNALS:
     void busyChanged();
     void authPollingChanged();
     void errorTextChanged();
+    /// Emitted for every error, also when the same error happens again.
+    void errorReported(const QString &errorText);
     void loginUrlChanged();
     void authStatusTextChanged();
     void userDisplayNameChanged();

@@ -48,12 +48,14 @@ ColumnLayout {
 
             WizardTextField {
                 id: serverUrlField
+                objectName: "serverUrlField"
                 visible: !root.controller.overrideServerSelectionRequired
                 Layout.fillWidth: true
                 text: root.controller.serverUrl
                 enabled: !root.controller.busy
                 readOnly: !root.controller.serverUrlEditable
                 placeholderText: root.controller.serverUrlPlaceholder
+                Accessible.name: serverAddressLabel.text
                 inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase
                 selectByMouse: true
                 onTextEdited: root.controller.serverUrl = text
@@ -71,6 +73,7 @@ ColumnLayout {
                 currentIndex: root.controller.overrideServerIndex
                 enabled: !root.controller.busy
                 font.pixelSize: Style.pixelSize + 3
+                Accessible.name: serverAddressLabel.text
                 onActivated: root.controller.overrideServerIndex = currentIndex
 
                 leftPadding: 12
@@ -122,9 +125,10 @@ ColumnLayout {
                     width: ListView.view ? ListView.view.width : serverSelector.width - 8
                     height: Style.standardPrimaryButtonHeight
                     highlighted: serverSelector.highlightedIndex === index
+                    text: serverDelegate.modelData
 
                     contentItem: Text {
-                        text: serverDelegate.modelData
+                        text: serverDelegate.text
                         font: serverSelector.font
                         color: serverSelector.currentIndex === serverDelegate.index
                                ? Style.wizardSelectedText
