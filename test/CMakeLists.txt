@@ -120,6 +120,7 @@ add_test(NAME SystrayFileDetailsTest
     COMMAND SystrayFileDetailsTest -repeat 2
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set_tests_properties(SystrayFileDetailsTest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+nextcloud_add_test(FileDetailsAccessibility)
 nextcloud_add_test(PushNotifications)
 nextcloud_add_test(Theme)
 nextcloud_add_test(SettingsDialog)
