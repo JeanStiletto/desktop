@@ -38,12 +38,14 @@ NCContextMenuTextField {
     }
 
     placeholderText: enabled ? qsTr("Search for users or groups…") : qsTr("Sharing is not available for this folder")
+    Accessible.name: placeholderText
     verticalAlignment: Qt.AlignVCenter
     implicitHeight: Math.max(Style.talkReplyTextFieldPreferredHeight, contentHeight)
 
     onActiveFocusChanged: triggerSuggestionsVisibility()
     onTextChanged: triggerSuggestionsVisibility()
     Keys.onPressed: {
+        shareeListView.keyboardInUse = true;
         if(suggestionsPopup.visible) {
             switch(event.key) {
             case Qt.Key_Escape:
@@ -121,8 +123,10 @@ NCContextMenuTextField {
         running: visible
     }
 
-    Image {
+    ToolButton {
         id: clearTextButton
+
+        objectName: "clearShareeSearchButton"
 
         anchors {
             top: parent.top
@@ -132,22 +136,18 @@ NCContextMenuTextField {
         }
 
         width: height
+        padding: 0
+        flat: true
 
-        smooth: true
-        antialiasing: true
-        mipmap: true
-        fillMode: Image.PreserveAspectFit
+        icon.source: "image://svgimage-custom-color/clear.svg" + "/" + palette.placeholderText
+        icon.width: parent.height * root.iconsScaleFactor
+        icon.height: parent.height * root.iconsScaleFactor
 
-        source: "image://svgimage-custom-color/clear.svg" + "/" + palette.placeholderText
-        sourceSize: Qt.size(parent.height * root.iconsScaleFactor, parent.height * root.iconsScaleFactor)
+        visible: root.text.length > 0
 
-        visible: root.text
+        Accessible.name: qsTr("Clear search")
 
-        MouseArea {
-            id: clearTextButtonMouseArea
-            anchors.fill: parent
-            onClicked: root.clear()
-        }
+        onClicked: root.clear()
     }
 
     Popup {
@@ -169,6 +169,56 @@ NCContextMenuTextField {
 
             ListView {
                 id: shareeListView
+
+                // Suggestions also move under a resting pointer while the list scrolls or reloads.
+                // Hovering only selects a suggestion after the pointer or the wheel was used, so
+                // Enter does not pick a different suggestion than the one chosen with the arrow keys.
+                property bool keyboardInUse: false
+                property point lastPointerPosition: Qt.point(-1, -1)
+
+                function makeHoveredEntryCurrent(index) {
+                    // When we set the currentIndex the list view will scroll...
+                    // unless we tamper with the preferred highlight points to stop this.
+                    const savedPreferredHighlightBegin = preferredHighlightBegin;
+                    const savedPreferredHighlightEnd = preferredHighlightEnd;
+                    // Set overkill values to make sure no scroll happens when we hover with mouse
+                    preferredHighlightBegin = -suggestionsScrollView.height;
+                    preferredHighlightEnd = suggestionsScrollView.height * 2;
+
+                    currentIndex = index;
+
+                    // Reset original values so keyboard navigation makes list view scroll
+                    preferredHighlightBegin = savedPreferredHighlightBegin;
+                    preferredHighlightEnd = savedPreferredHighlightEnd;
+                }
+
+                HoverHandler {
+                    onPointChanged: {
+                        const position = point.scenePosition;
+                        if (position.x === shareeListView.lastPointerPosition.x && position.y === shareeListView.lastPointerPosition.y) {
+                            return;
+                        }
+                        shareeListView.lastPointerPosition = position;
+                        if (shareeListView.keyboardInUse) {
+                            shareeListView.keyboardInUse = false;
+                            // The suggestion under the pointer was hovered while the keyboard was still in use.
+                            const contentPosition = shareeListView.contentItem.mapFromItem(null, position.x, position.y);
+                            const index = shareeListView.indexAt(contentPosition.x, contentPosition.y);
+                            if (index >= 0) {
+                                shareeListView.makeHoveredEntryCurrent(index);
+                            }
+                        }
+                    }
+                }
+
+                WheelHandler {
+                    target: null
+                    blocking: false
+                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+
+                    // The suggestion under the pointer becomes current after scrolling, also right after key presses.
+                    onWheel: shareeListView.keyboardInUse = false;
+                }
 
                 spacing: 0
                 currentIndex: -1
@@ -210,20 +260,8 @@ NCContextMenuTextField {
                         }
                     }
 
-                    onHoveredChanged: if (hovered) {
-                        // When we set the currentIndex the list view will scroll...
-                        // unless we tamper with the preferred highlight points to stop this.
-                        const savedPreferredHighlightBegin = shareeListView.preferredHighlightBegin;
-                        const savedPreferredHighlightEnd = shareeListView.preferredHighlightEnd;
-                        // Set overkill values to make sure no scroll happens when we hover with mouse
-                        shareeListView.preferredHighlightBegin = -suggestionsScrollView.height;
-                        shareeListView.preferredHighlightEnd = suggestionsScrollView.height * 2;
-
-                        shareeListView.currentIndex = index
-
-                        // Reset original values so keyboard navigation makes list view scroll
-                        shareeListView.preferredHighlightBegin = savedPreferredHighlightBegin;
-                        shareeListView.preferredHighlightEnd = savedPreferredHighlightEnd;
+                    onHoveredChanged: if (hovered && !shareeListView.keyboardInUse) {
+                        shareeListView.makeHoveredEntryCurrent(index);
                     }
                     onClicked: selectItem()
                 }

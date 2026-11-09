@@ -40,6 +40,7 @@ NCContextMenuTextField {
 
         enabled: root.text !== "" && root.validInput
 
+        Accessible.name: qsTr("Submit")
         onClicked: root.accepted()
     }
 

@@ -177,6 +177,8 @@ Page {
                 icon.width: Style.activityListButtonIconSize
                 icon.height: Style.activityListButtonIconSize
                 visible: root.showCloseButton
+                objectName: "fileDetailsCloseButton"
+                Accessible.name: qsTr("Close")
                 onClicked: root.closeButtonClicked()
             }
         }
@@ -221,6 +223,8 @@ Page {
         clip: true
         currentIndex: viewBar.currentIndex
         interactive: root.fileDetails.sharingAvailable
+        // Only a container for the pages of the tab bar above; it is not a tab list of its own.
+        Accessible.role: Accessible.Pane
 
         FileActivityView {
             accountState: root.accountState

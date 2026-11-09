@@ -110,6 +110,7 @@ ColumnLayout {
             anchors.right: parent.right
 
             placeholderText: qsTr("Share password")
+            Accessible.name: placeholderText
             onAccepted: shareRequiresPasswordDialog.accept()
         }
     }

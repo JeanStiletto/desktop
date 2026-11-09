@@ -145,6 +145,7 @@ GridLayout {
         Button {
             id: createLinkButton
 
+            objectName: "createLinkShareButton"
             Layout.alignment: Qt.AlignCenter
             Layout.preferredWidth: Style.activityListButtonWidth
             Layout.preferredHeight: Style.activityListButtonHeight
@@ -153,6 +154,7 @@ GridLayout {
             icon.width: Style.activityListButtonIconSize
             icon.height: Style.activityListButtonIconSize
             display: AbstractButton.IconOnly
+            Accessible.name: qsTr("Create a new share link")
 
             visible: (root.isPlaceholderLinkShare || root.isSecureFileDropPlaceholderLinkShare) && root.canCreateLinkShares
             enabled: visible
@@ -163,6 +165,7 @@ GridLayout {
         Button {
             id: copyLinkButton
 
+            objectName: "copyShareLinkButton"
             function copyShareLink() {
                 clipboardHelper.text = root.link;
                 clipboardHelper.selectAll();
@@ -185,6 +188,7 @@ GridLayout {
             icon.width: Style.activityListButtonIconSize
             icon.height: Style.activityListButtonIconSize
             display: shareLinkCopied ? AbstractButton.TextOnly : AbstractButton.IconOnly
+            Accessible.name: shareLinkCopied ? text : qsTr("Copy share link")
             visible: root.isLinkShare || root.isInternalLinkShare
             enabled: visible
             onClicked: copyShareLink()
@@ -208,6 +212,7 @@ GridLayout {
         Button {
             id: moreButton
 
+            objectName: "shareDetailsButton"
             Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
             Layout.preferredWidth: Style.activityListButtonWidth
             Layout.preferredHeight: Style.activityListButtonHeight
@@ -216,6 +221,7 @@ GridLayout {
             icon.width: Style.activityListButtonIconSize
             icon.height: Style.activityListButtonIconSize
             display: AbstractButton.IconOnly
+            Accessible.name: qsTr("Edit share")
             visible: !root.isPlaceholderLinkShare && !root.isSecureFileDropPlaceholderLinkShare && !root.isInternalLinkShare
             enabled: visible
             onClicked: root.rootStackView.push(shareDetailsPageComponent, {}, StackView.PushTransition)

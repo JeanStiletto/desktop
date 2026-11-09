@@ -222,6 +222,7 @@ Page {
                 icon.source: "image://svgimage-custom-color/clear.svg" + "/" + palette.buttonText
                 icon.width: Style.activityListButtonIconSize
                 icon.height: Style.activityListButtonIconSize
+                Accessible.name: qsTr("Close")
                 onClicked: root.closeShareDetails()
             }
 
@@ -275,11 +276,13 @@ Page {
                 NCInputTextField {
                     id: linkShareLabelTextField
 
+                    objectName: "shareLabelField"
                     Layout.fillWidth: true
                     height: visible ? implicitHeight : 0
 
                     text: root.linkShareLabel
                     placeholderText: qsTr("Share label")
+                    Accessible.name: placeholderText
 
                     enabled: root.isLinkShare &&
                              !root.waitingForLinkShareLabelChange
@@ -499,10 +502,12 @@ Page {
                 NCInputTextField {
                     id: passwordTextField
 
+                    objectName: "sharePasswordField"
                     Layout.fillWidth: true
                     height: visible ? implicitHeight : 0
 
                     text: root.password !== "" ? root.password : root.passwordPlaceholder
+                    Accessible.name: qsTr("Share password")
                     enabled: visible &&
                              root.passwordProtectEnabled &&
                              !root.waitingForPasswordChange &&
@@ -605,10 +610,12 @@ Page {
                 NCInputDateField {
                     id: expireDateField
 
+                    objectName: "shareExpireDateField"
                     Layout.fillWidth: true
                     height: visible ? implicitHeight : 0
 
                     dateInMs: root.expireDate
+                    Accessible.name: qsTr("Expiration date")
                     maximumDateMs: root.maximumExpireDate
                     minimumDateMs: {
                         const currentDate = new Date();
@@ -692,12 +699,14 @@ Page {
                 NCInputTextArea {
                     id: noteTextArea
 
+                    objectName: "shareNoteField"
                     Layout.fillWidth: true
                     // no height here -- let the textarea figure it out how much it needs
                     submitButton.height: Math.min(Style.talkReplyTextFieldPreferredHeight, height - 2)
 
                     text: root.note
                     placeholderText: qsTr("Enter a note for the recipient")
+                    Accessible.name: placeholderText
                     enabled: noteEnabledMenuItem.checked && !root.waitingForNoteChange
 
                     onEditingFinished: if (text !== "" && text !== root.note) {

@@ -41,6 +41,7 @@ TextArea {
 
         enabled: root.text !== ""
 
+        Accessible.name: qsTr("Submit")
         onClicked: root.editingFinished()
     }
 }
