@@ -74,6 +74,7 @@ QtObject {
     property bool clientCertificateValid: false
 
     signal finished(int result)
+    signal errorReported(string errorText)
     signal advancedOptionsRequested()
     signal proxySettingsRequested()
     signal clientCertificateDialogRequested()

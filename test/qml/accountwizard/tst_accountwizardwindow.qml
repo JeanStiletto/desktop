@@ -34,6 +34,59 @@ Item {
         ClientCertificateDialog {}
     }
 
+    Component {
+        id: optionRowComponent
+
+        OptionRow {
+            title: "Synchronize everything"
+            description: "Download all files"
+        }
+    }
+
+    Component {
+        id: optionGroupComponent
+
+        Item {
+            id: optionGroup
+
+            property alias firstRow: firstRow
+            property alias secondRow: secondRow
+            property alias lastRow: lastRow
+            property int clickCount: 0
+
+            Column {
+                OptionRow {
+                    id: firstRow
+                    title: "Virtual files"
+                    onClicked: optionGroup.clickCount++
+                }
+
+                OptionRow {
+                    id: secondRow
+                    title: "Synchronize everything"
+                    onClicked: optionGroup.clickCount++
+                }
+
+                OptionRow {
+                    id: lastRow
+                    title: "Choose what to sync"
+                    onClicked: optionGroup.clickCount++
+                }
+            }
+
+            Item {
+                objectName: "focusableAfterGroup"
+                activeFocusOnTab: true
+            }
+        }
+    }
+
+    SignalSpy {
+        id: optionRowClickedSpy
+
+        signalName: "clicked"
+    }
+
     TestCase {
         id: testCase
 
@@ -243,6 +296,75 @@ Item {
             dialog.close()
 
             tryCompare(controller, "clearClientCertificateInputCount", 1)
+        }
+
+        function test_windowHasTitleForScreenReaders() {
+            const wizard = createWizard(AccountWizardController.ServerStep)
+            compare(wizard.title, "Add account")
+        }
+
+        function test_serverAddressFieldHasAccessibleName() {
+            const wizard = createWizard(AccountWizardController.ServerStep)
+            const field = findChild(wizard.contentItem, "serverUrlField")
+            verify(field)
+            verify(field.visible)
+            compare(field.Accessible.name, "Server address")
+        }
+
+        function test_optionRowExposesRadioButtonState() {
+            const row = createTemporaryObject(optionRowComponent, testRoot)
+            verify(row)
+            compare(row.Accessible.role, Accessible.RadioButton)
+            compare(row.Accessible.name, "Synchronize everything")
+            compare(row.Accessible.description, "Download all files")
+            verify(row.Accessible.checkable)
+            verify(!row.Accessible.checked)
+
+            row.selected = true
+            verify(row.Accessible.checked)
+        }
+
+        function test_optionRowIsActivatedWithoutChangingSelection_data() {
+            return [
+                { tag: "enabled", enabled: true, expectedClicks: 1 },
+                { tag: "disabled", enabled: false, expectedClicks: 0 }
+            ]
+        }
+
+        function test_optionRowIsActivatedWithoutChangingSelection(data) {
+            const row = createTemporaryObject(optionRowComponent, testRoot, { width: testRoot.width, enabled: data.enabled })
+            verify(row)
+            verify(row.activeFocusOnTab)
+            optionRowClickedSpy.target = row
+            optionRowClickedSpy.clear()
+
+            row.forceActiveFocus()
+            compare(row.activeFocus, data.enabled)
+            keyClick(Qt.Key_Space)
+            compare(optionRowClickedSpy.count, data.expectedClicks)
+            mouseClick(row)
+            compare(optionRowClickedSpy.count, 2 * data.expectedClicks)
+            verify(!row.Accessible.checked)
+        }
+
+        function test_optionRowArrowKeysMoveFocusWithoutActivating() {
+            const group = createTemporaryObject(optionGroupComponent, testRoot)
+            verify(group)
+
+            group.firstRow.forceActiveFocus()
+            keyClick(Qt.Key_Down)
+            verify(group.secondRow.activeFocus)
+            verify(group.secondRow.visualFocus)
+            keyClick(Qt.Key_Down)
+            verify(group.lastRow.activeFocus)
+            keyClick(Qt.Key_Down)
+            verify(group.lastRow.activeFocus, "Down leaves the group")
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Up)
+            verify(group.firstRow.activeFocus)
+            keyClick(Qt.Key_Up)
+            verify(group.firstRow.activeFocus, "Up leaves the group")
+            compare(group.clickCount, 0)
         }
     }
 }
