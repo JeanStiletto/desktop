@@ -36,6 +36,7 @@ Button {
     }
 
     display: Button.IconOnly
+    Accessible.name: qsTr("Open file details")
     onClicked: fileMenu.visible ? fileMenu.close() : fileMenu.popup()
 
     ActivityFileMenu {

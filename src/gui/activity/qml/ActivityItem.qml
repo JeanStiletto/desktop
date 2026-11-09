@@ -30,7 +30,8 @@ ItemDelegate {
     horizontalPadding: Style.standardSpacing * 2
 
     Accessible.role: Accessible.ListItem
-    Accessible.name: (model.path !== "" && model.displayPath !== "") ? qsTr("Open %1 locally").arg(model.displayPath) : model.message
+    Accessible.name: activityContent.accessibleText
+    Accessible.description: (model.path !== "" && model.displayPath !== "") ? qsTr("Open %1 locally").arg(model.displayPath) : ""
     Accessible.onPressAction: root.clicked()
 
     ToolTip {

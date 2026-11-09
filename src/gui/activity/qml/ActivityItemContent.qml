@@ -28,6 +28,8 @@ RowLayout {
 
     property bool childHovered: fileDetailsButton.hovered || dismissActionButton.hovered
 
+    readonly property string accessibleText: [activityTextTitle.text, activityTextInfo.text].filter(text => text !== "").join(", ")
+
     property int iconSize: Style.trayListItemIconSize
 
     signal dismissButtonClicked()
@@ -174,6 +176,7 @@ RowLayout {
                 ActivityFileMenuButton {
                     id: fileDetailsButton
 
+                    objectName: "fileDetailsButton"
                     buttonWidth: Style.activityListButtonWidth
                     buttonHeight: Style.activityListButtonHeight
                     buttonIconSize: Style.activityListButtonIconSize
@@ -189,6 +192,8 @@ RowLayout {
                 Button {
                     id: dismissActionButton
 
+                    objectName: "dismissActionButton"
+
                     width: Style.activityListButtonWidth
                     height: Style.activityListButtonHeight
 
@@ -198,6 +203,7 @@ RowLayout {
                     icon.height: Style.activityListButtonIconSize
 
                     display: Button.IconOnly
+                    Accessible.name: qsTr("Dismiss")
 
                     ToolTip {
                         popupType: Qt.platform.os === "windows" ? Popup.Item : Qt.platform.os === "windows" ? Popup.Item : Popup.Native
