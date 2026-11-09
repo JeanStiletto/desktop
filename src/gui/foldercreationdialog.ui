@@ -38,6 +38,9 @@
      <height>22</height>
     </rect>
    </property>
+   <property name="accessibleName">
+    <string>Folder name</string>
+   </property>
    <property name="placeholderText">
     <string>Enter folder name</string>
    </property>

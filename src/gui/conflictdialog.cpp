@@ -128,6 +128,8 @@ void ConflictDialog::updateWidgets()
         mtimeLabel->setText(info.lastModified().toString());
         sizeLabel->setText(locale().formattedDataSize(info.size()));
 
+        button->setAccessibleName(linkText);
+
         const auto mime = mimeDb.mimeTypeForFile(filename);
         if (QIcon::hasThemeIcon(mime.iconName())) {
             button->setIcon(QIcon::fromTheme(mime.iconName()));

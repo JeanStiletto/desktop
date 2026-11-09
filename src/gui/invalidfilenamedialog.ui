@@ -54,6 +54,9 @@
      <property name="text">
       <string>Please enter a new name for the file:</string>
      </property>
+     <property name="buddy">
+      <cstring>filenameLineEdit</cstring>
+     </property>
      <property name="textFormat">
       <enum>Qt::PlainText</enum>
      </property>

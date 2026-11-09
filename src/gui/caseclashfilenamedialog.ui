@@ -267,6 +267,9 @@
      <property name="text">
       <string>Please enter a new name for the clashing file:</string>
      </property>
+     <property name="buddy">
+      <cstring>filenameLineEdit</cstring>
+     </property>
      <property name="alignment">
       <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
      </property>

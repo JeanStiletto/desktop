@@ -220,6 +220,7 @@ void CaseClashFilenameDialog::updateFileWidgetGroup(const QString &filePath,
     sizeLabel->setText(fileSizeString);
     linkLabel->setText(linkString);
     button->setIcon(fileTypeIcon);
+    button->setAccessibleName(linkText);
 }
 
 void CaseClashFilenameDialog::checkIfAllowedToRename()

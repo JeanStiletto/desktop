@@ -24,11 +24,15 @@ Item {
     CheckBox {
         id: selectItem
 
+        objectName: "conflictVersionCheckBox"
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
 
         leftPadding: 0
         spacing: 0
+
+        Accessible.name: versionLabel.text
+        Accessible.description: [dateLabel.text, fileSizeLabel.text].filter(Boolean).join(", ")
 
         onToggled: function() {
             selectedChanged()

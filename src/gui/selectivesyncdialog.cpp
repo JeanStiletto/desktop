@@ -70,6 +70,7 @@ SelectiveSyncWidget::SelectiveSyncWidget(AccountPtr account, QWidget *parent)
     auto header = new QLabel(this);
     header->setText(tr("Deselect remote folders you do not wish to synchronize."));
     header->setWordWrap(true);
+    header->setBuddy(_folderTree);
     layout->addWidget(header);
 
     layout->addWidget(_folderTree);
