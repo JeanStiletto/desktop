@@ -172,4 +172,89 @@ Item {
             tryCompare(newActivitiesButtonLoader, "active", true);
         }
     }
+
+    ListModel {
+        id: accessibilityActivityModel
+
+        function addActivity(properties)
+        {
+            append(Object.assign({
+                type: "Notification",
+                subject: "",
+                message: "",
+                path: "",
+                displayPath: "",
+                displayLocation: "",
+                objectType: "",
+                conversationToken: "",
+                messageSent: "",
+                isDismissable: false,
+                showFileDetails: false,
+                dateTime: "",
+                icon: "",
+                openablePath: "",
+                serverHasIntegration: false,
+                displayActions: false,
+                linksForActionButtons: [],
+                linksContextMenu: []
+            }, properties));
+        }
+
+        Component.onCompleted: {
+            addActivity({ subject: "You missed a call" });
+            addActivity({ subject: "Patrik sent you a message", message: "Hello" });
+            addActivity({ type: "Activity", subject: "You changed report.odt", path: "/report.odt", displayPath: "report.odt", isDismissable: true, showFileDetails: true });
+        }
+    }
+
+    ListView {
+        id: accessibilityActivityView
+
+        width: 400
+        height: 600
+        model: accessibilityActivityModel
+        delegate: ActivityItem {
+            width: ListView.view.width
+        }
+    }
+
+    TestCase {
+        name: "ActivityItemAccessibility"
+        when: windowShown
+
+        function test_activityItemAnnouncesVisibleText_data()
+        {
+            return [
+                { tag: "subject only", index: 0, name: "You missed a call", description: "" },
+                { tag: "subject and message", index: 1, name: "Patrik sent you a message, Hello", description: "" },
+                { tag: "local file", index: 2, name: "You changed report.odt", description: "Open report.odt locally" }
+            ];
+        }
+
+        function test_activityItemAnnouncesVisibleText(data)
+        {
+            tryVerify(() => accessibilityActivityView.itemAtIndex(data.index) !== null);
+            const item = accessibilityActivityView.itemAtIndex(data.index);
+            compare(item.Accessible.name, data.name);
+            compare(item.Accessible.description, data.description);
+        }
+
+        function test_dismissButtonHasAccessibleName()
+        {
+            tryVerify(() => accessibilityActivityView.itemAtIndex(2) !== null);
+            const dismissButton = findChild(accessibilityActivityView.itemAtIndex(2), "dismissActionButton");
+            verify(dismissButton);
+            verify(dismissButton.visible);
+            compare(dismissButton.Accessible.name, "Dismiss");
+        }
+
+        function test_fileDetailsButtonHasAccessibleName()
+        {
+            tryVerify(() => accessibilityActivityView.itemAtIndex(2) !== null);
+            const fileDetailsButton = findChild(accessibilityActivityView.itemAtIndex(2), "fileDetailsButton");
+            verify(fileDetailsButton);
+            verify(fileDetailsButton.visible);
+            compare(fileDetailsButton.Accessible.name, "Open file details");
+        }
+    }
 }
