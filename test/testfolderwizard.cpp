@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: GPL-2.0-or-later
  */
 
+#include <QAccessible>
+#include <QLineEdit>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
@@ -78,6 +80,16 @@ private Q_SLOTS:
         FolderWizardLocalPathTestAccess::applyChosenLocalFolder(page, {}, {}, true);
         QCOMPARE(canceled.count(), 1);
         QVERIFY(page.securityScopedBookmarkData().isEmpty());
+    }
+
+    void namesRemotePathField()
+    {
+        FolderWizardRemotePath page(createAccount());
+        const auto folderEntry = page.findChild<QLineEdit *>(u"folderEntry"_s);
+        QVERIFY(folderEntry);
+        const auto accessible = QAccessible::queryAccessibleInterface(folderEntry);
+        QVERIFY(accessible);
+        QCOMPARE(accessible->text(QAccessible::Name), u"Remote folder path"_s);
     }
 
 private:

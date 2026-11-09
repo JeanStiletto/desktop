@@ -255,6 +255,13 @@ if(WIN32)
     file(TO_CMAKE_PATH "$ENV{WINDIR}/Fonts" account_wizard_font_dir)
     set_property(TEST AccountWizardWindowQmlTest APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=${account_wizard_font_dir}")
 endif()
+add_test(NAME ConflictItemFileInfoQmlTest
+    COMMAND Qt6::qmltestrunner
+        -import "${CMAKE_CURRENT_SOURCE_DIR}/qml/imports"
+        -import "${CMAKE_SOURCE_DIR}/theme"
+        -input "${CMAKE_CURRENT_SOURCE_DIR}/qml/conflicts/tst_conflictitemfileinfo.qml"
+)
+set_tests_properties(ConflictItemFileInfoQmlTest PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 add_executable(SearchQmlTest qml/search/searchqmltestrunner.cpp)
 target_link_libraries(SearchQmlTest PRIVATE nextcloudCore nextcloudGuiSearch nextcloudGuiSearchplugin Qt::QuickTest)
 target_compile_definitions(SearchQmlTest PRIVATE
@@ -357,6 +364,8 @@ endif()
 nextcloud_add_test(FolderWizard)
 # folderwizard.h includes the ui_*.h headers generated for nextcloudCore.
 target_include_directories(FolderWizardTest PRIVATE "$<TARGET_PROPERTY:nextcloudCore,BINARY_DIR>/nextcloudCore_autogen/include")
+nextcloud_add_test(DialogAccessibility)
+target_include_directories(DialogAccessibilityTest PRIVATE "$<TARGET_PROPERTY:nextcloudCore,BINARY_DIR>/nextcloudCore_autogen/include")
 nextcloud_add_test(ForceSyncNow)
 nextcloud_add_test(RemoteWipe)
 nextcloud_add_test(Migration)
