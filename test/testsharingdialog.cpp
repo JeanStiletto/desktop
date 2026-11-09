@@ -13,6 +13,7 @@
 #include "gui/tray/usermodel.h"
 #include "theme.h"
 
+#include <QAccessible>
 #include <QClipboard>
 #include <QFile>
 #include <QGuiApplication>
@@ -21,6 +22,8 @@
 #include <QJsonObject>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
+#include <QQmlContext>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
@@ -55,6 +58,17 @@ static QList<QQuickItem *> findQuickItems(QQuickItem *parent, const QString &obj
         matches.append(findQuickItems(child, objectName));
     }
     return matches;
+}
+
+// Reads a QML Accessible attached property of an item, e.g. "name" or "description".
+static QString accessibleProperty(QObject *object, const QString &property)
+{
+    auto expression = QQmlExpression(qmlContext(object), object, QStringLiteral("Accessible.") + property);
+    const auto value = expression.evaluate();
+    if (expression.hasError()) {
+        qWarning() << expression.error();
+    }
+    return value.toString();
 }
 
 class TestSharingDialog : public QObject
@@ -367,9 +381,25 @@ class TestSharingDialog : public QObject
         QCOMPARE(recipientSearch->property("account").value<AccountPtr>(), account);
         QCOMPARE(recipientSearch->property("shareId").toString(), QStringLiteral("share-1"));
 
+        const auto clearSearchButton = recipientSearch->findChild<QObject *>(QStringLiteral("clearRecipientSearchButton"));
+        QVERIFY(clearSearchButton);
+        QCOMPARE(accessibleProperty(clearSearchButton, QStringLiteral("name")), QStringLiteral("Clear search"));
+        // The attached property only carries the role of a control while an assistive technology is active.
+        const auto accessibleClearSearchButton = QAccessible::queryAccessibleInterface(clearSearchButton);
+        QVERIFY(accessibleClearSearchButton);
+        QCOMPARE(accessibleClearSearchButton->role(), QAccessible::Button);
+
         const auto recipientModel = detailsPage->findChild<QAbstractItemModel *>(QStringLiteral("recipientModel"));
         QVERIFY(recipientModel);
         QCOMPARE(recipientModel->rowCount(), 1);
+
+        const auto recipientRows = findQuickItems(qobject_cast<QQuickItem *>(detailsPage), QStringLiteral("recipientRow"));
+        QCOMPARE(recipientRows.size(), 1);
+        QCOMPARE(accessibleProperty(recipientRows.first(), QStringLiteral("name")), QStringLiteral("admin"));
+
+        const auto permissionSelector = detailsPage->findChild<QObject *>(QStringLiteral("permissionPresetSelector"));
+        QVERIFY(permissionSelector);
+        QCOMPARE(accessibleProperty(permissionSelector, QStringLiteral("name")), QStringLiteral("Permissions"));
 
         const auto deleteButton = frameObject->findChild<QObject *>(QStringLiteral("deleteShareButton"));
         const auto closeButton = frameObject->findChild<QObject *>(QStringLiteral("closeShareButton"));
@@ -838,6 +868,8 @@ class TestSharingDialog : public QObject
             {QStringLiteral("width"), 800},
         }));
         QVERIFY2(rowObject, qPrintable(component.errorString()));
+        QCOMPARE(accessibleProperty(rowObject.get(), QStringLiteral("name")), QStringLiteral("admin"));
+        QCOMPARE(accessibleProperty(rowObject.get(), QStringLiteral("description")), QStringLiteral("1 recipient(s)"));
 
         const auto deleteButton = rowObject->findChild<QObject *>(QStringLiteral("deleteShareRowButton"));
         QVERIFY(deleteButton);
@@ -1035,6 +1067,158 @@ class TestSharingDialog : public QObject
         const auto fieldControl = fieldItem->findChild<QObject *>(QStringLiteral("optionalFieldControl"));
         QVERIFY(fieldControl);
         QVERIFY(fieldControl->property("enabled").toBool());
+    }
+
+    void namesPropertyFieldControls_data()
+    {
+        QTest::addColumn<int>("type");
+        QTest::addColumn<QString>("property");
+        QTest::addColumn<bool>("required");
+        QTest::addColumn<QString>("controlObjectName");
+        QTest::addColumn<QString>("expectedName");
+
+        QTest::newRow("optional string") << int(PropertyModel::String) << QStringLiteral("label") << false << QStringLiteral("optionalFieldControl")
+                                         << QStringLiteral("Field label");
+        QTest::newRow("required string") << int(PropertyModel::String) << QStringLiteral("label") << true << QStringLiteral("optionalFieldControl")
+                                         << QStringLiteral("Field label (required)");
+        QTest::newRow("note") << int(PropertyModel::String) << QStringLiteral("note-property") << false << QStringLiteral("multilineFieldControl")
+                              << QStringLiteral("Field label");
+        QTest::newRow("date") << int(PropertyModel::Date) << QStringLiteral("expiration") << false << QStringLiteral("dateFieldControl")
+                              << QStringLiteral("Field label");
+        QTest::newRow("enum") << int(PropertyModel::Enum) << QStringLiteral("choice") << false << QStringLiteral("enumFieldControl")
+                              << QStringLiteral("Field label");
+    }
+
+    void namesPropertyFieldControls()
+    {
+        QFETCH(int, type);
+        QFETCH(QString, property);
+        QFETCH(bool, required);
+        QFETCH(QString, controlObjectName);
+        QFETCH(QString, expectedName);
+
+        QQmlComponent component(Systray::instance()->trayEngine(), QStringLiteral("com.nextcloud.desktopclient.sharing"), QStringLiteral("FieldDelegate"));
+        QVERIFY2(!component.isError(), qPrintable(component.errorString()));
+
+        // No placeholder: the visible label must be the only source of the name.
+        const QVariantMap model{
+            {QStringLiteral("type"), type},
+            {QStringLiteral("label"), QStringLiteral("Field label")},
+            {QStringLiteral("property"), property},
+            {QStringLiteral("advanced"), true},
+            {QStringLiteral("required"), required},
+            {QStringLiteral("value"), QString()},
+            {QStringLiteral("placeholder"), QString()},
+            {QStringLiteral("validValues"), QStringList{QStringLiteral("first"), QStringLiteral("second")}},
+        };
+        const auto fieldObject = std::unique_ptr<QObject>(component.createWithInitialProperties({
+            {QStringLiteral("model"), model},
+            {QStringLiteral("width"), 400},
+        }));
+        QVERIFY2(fieldObject, qPrintable(component.errorString()));
+
+        const auto fieldItem = fieldObject->property("item").value<QObject *>();
+        QVERIFY(fieldItem);
+        const auto control = fieldItem->findChild<QObject *>(controlObjectName);
+        QVERIFY(control);
+        QCOMPARE(accessibleProperty(control, QStringLiteral("name")), expectedName);
+
+        const auto toggle = fieldItem->findChild<QObject *>(QStringLiteral("optionalFieldSwitch"));
+        QVERIFY(toggle);
+        QCOMPARE(accessibleProperty(toggle, QStringLiteral("name")), QStringLiteral("Enable Field label"));
+    }
+
+    void passwordFieldAlwaysHasPlaceholder_data()
+    {
+        QTest::addColumn<QString>("serverPlaceholder");
+        QTest::addColumn<QString>("expectedPlaceholder");
+
+        QTest::newRow("no server placeholder") << QString() << QStringLiteral("Share password");
+        QTest::newRow("server placeholder") << QStringLiteral("Enter a password") << QStringLiteral("Enter a password");
+    }
+
+    void passwordFieldAlwaysHasPlaceholder()
+    {
+        QFETCH(QString, serverPlaceholder);
+        QFETCH(QString, expectedPlaceholder);
+
+        QQmlComponent component(Systray::instance()->trayEngine(), QStringLiteral("com.nextcloud.desktopclient.sharing"), QStringLiteral("FieldDelegate"));
+        QVERIFY2(!component.isError(), qPrintable(component.errorString()));
+
+        const QVariantMap model{
+            {QStringLiteral("type"), PropertyModel::Password},
+            {QStringLiteral("label"), QStringLiteral("Share password")},
+            {QStringLiteral("property"), QStringLiteral("password")},
+            {QStringLiteral("required"), false},
+            {QStringLiteral("value"), QString()},
+            {QStringLiteral("placeholder"), serverPlaceholder},
+        };
+        const auto fieldObject = std::unique_ptr<QObject>(component.createWithInitialProperties({
+            {QStringLiteral("model"), model},
+            {QStringLiteral("width"), 400},
+        }));
+        QVERIFY2(fieldObject, qPrintable(component.errorString()));
+
+        const auto fieldItem = fieldObject->property("item").value<QObject *>();
+        QVERIFY(fieldItem);
+        const auto passwordField = fieldItem->findChild<QObject *>(QStringLiteral("passwordFieldControl"));
+        QVERIFY(passwordField);
+        // QTBUG-84549: Qt drops Accessible.name of password fields on Windows; the placeholder is still announced.
+        QCOMPARE(passwordField->property("placeholderText").toString(), expectedPlaceholder);
+    }
+
+    void namesShareActionRow()
+    {
+        QQmlComponent component(Systray::instance()->trayEngine(), QStringLiteral("com.nextcloud.desktopclient.sharing"), QStringLiteral("ShareActionRow"));
+        QVERIFY2(!component.isError(), qPrintable(component.errorString()));
+
+        const auto rowObject = std::unique_ptr<QObject>(component.createWithInitialProperties({
+            {QStringLiteral("title"), QStringLiteral("Internal link")},
+            {QStringLiteral("subtitle"), QStringLiteral("Only works for people with access")},
+            {QStringLiteral("actionIcon"), QString()},
+            {QStringLiteral("actionName"), QStringLiteral("Copy internal link")},
+            {QStringLiteral("width"), 800},
+        }));
+        QVERIFY2(rowObject, qPrintable(component.errorString()));
+        QCOMPARE(accessibleProperty(rowObject.get(), QStringLiteral("name")), QStringLiteral("Internal link"));
+        QCOMPARE(accessibleProperty(rowObject.get(), QStringLiteral("description")), QStringLiteral("Only works for people with access"));
+    }
+
+    void namesErrorBoxCloseButton()
+    {
+        QQmlComponent component(Systray::instance()->trayEngine(), QUrl(QStringLiteral("qrc:/qml/src/gui/ErrorBox.qml")));
+        QVERIFY2(!component.isError(), qPrintable(component.errorString()));
+
+        const auto errorBoxObject = std::unique_ptr<QObject>(component.createWithInitialProperties({
+            {QStringLiteral("text"), QStringLiteral("Could not save the share")},
+            {QStringLiteral("showCloseButton"), true},
+            {QStringLiteral("width"), 400},
+        }));
+        QVERIFY2(errorBoxObject, qPrintable(component.errorString()));
+
+        const auto closeButton = errorBoxObject->findChild<QObject *>(QStringLiteral("errorBoxCloseButton"));
+        QVERIFY(closeButton);
+        QVERIFY(closeButton->property("visible").toBool());
+        QCOMPARE(accessibleProperty(closeButton, QStringLiteral("name")), QStringLiteral("Close error message"));
+    }
+
+    void namesComboBoxEntries()
+    {
+        QQmlComponent component(Systray::instance()->trayEngine(), QUrl(QStringLiteral("qrc:/qml/src/gui/wizard/qml/WizardComboBox.qml")));
+        QVERIFY2(!component.isError(), qPrintable(component.errorString()));
+
+        const auto comboObject = std::unique_ptr<QObject>(component.createWithInitialProperties({{QStringLiteral("width"), 300}}));
+        QVERIFY2(comboObject, qPrintable(component.errorString()));
+
+        // The entry's visible text is a custom content item, so the name has to be set explicitly.
+        const auto delegateComponent = comboObject->property("delegate").value<QQmlComponent *>();
+        QVERIFY(delegateComponent);
+        const auto entry = std::unique_ptr<QObject>(delegateComponent->createWithInitialProperties({
+            {QStringLiteral("index"), 0},
+            {QStringLiteral("model"), QVariantMap{{QStringLiteral("name"), QStringLiteral("Can view")}, {QStringLiteral("isSelected"), true}}},
+        }));
+        QVERIFY2(entry, qPrintable(delegateComponent->errorString()));
+        QCOMPARE(accessibleProperty(entry.get(), QStringLiteral("name")), QStringLiteral("Can view"));
     }
 };
 
