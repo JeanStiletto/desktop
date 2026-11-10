@@ -23,6 +23,82 @@ Item {
         flags: Qt.Tool
     }
 
+    // Pointer tests need the list inside a visible window.
+    Window {
+        id: pointerWindow
+
+        width: 400
+        height: 300
+
+        ActivityList {
+            id: pointerActivityList
+
+            anchors.fill: parent
+            model: fakeActivityModel
+        }
+
+        TestCase {
+            name: "ActivityListPointer"
+            when: windowShown
+
+            function init()
+            {
+                pointerWindow.show();
+                pointerWindow.requestActivate();
+                tryCompare(pointerWindow, "active", true);
+            }
+
+            function cleanup()
+            {
+                pointerWindow.hide();
+            }
+
+            // Entries also get hovered under a resting pointer, for example when a menu window above
+            // the list closes; that must not take the keyboard focus from the entry the user is on.
+            function test_restingPointerDoesNotTakeKeyboardFocus()
+            {
+                const view = findChild(pointerActivityList, "activityListView");
+                verify(view);
+                tryCompare(view, "count", fakeActivityModel.count);
+                view.forceActiveFocus(Qt.TabFocusReason);
+                tryVerify(() => view.currentItem !== null && view.currentItem.activeFocus);
+                // The offscreen test platform turns hover effects off for controls.
+                for (let index = 0; index < 3; ++index) {
+                    view.itemAtIndex(index).hoverEnabled = true;
+                }
+                const secondEntry = view.itemAtIndex(1);
+                const pointer = secondEntry.mapToItem(view, secondEntry.width / 2, secondEntry.height / 2);
+
+                // A real pointer movement still makes the hovered entry current, even right after keys.
+                mouseMove(view, pointer.x, pointer.y);
+                tryCompare(view, "currentIndex", 1);
+
+                keyClick(Qt.Key_Up);
+                compare(view.currentIndex, 0);
+
+                // The pointer has not moved; the entry below it reports being hovered again.
+                mouseMove(view, pointer.x, pointer.y);
+                secondEntry.hoveredChanged();
+                compare(view.currentIndex, 0);
+                verify(view.currentItem.activeFocus);
+
+                // Scrolling with the wheel still makes the entry that ends up under the resting pointer current.
+                for (let index = 0; index < view.count; ++index) {
+                    const entry = view.itemAtIndex(index);
+                    if (entry) {
+                        entry.hoverEnabled = true;
+                    }
+                }
+                const startY = view.contentY;
+                mouseWheel(view, pointer.x, pointer.y, 0, -120);
+                tryVerify(() => view.contentY > startY && !view.moving);
+                const entryBelowPointer = view.indexAt(view.contentX + pointer.x, view.contentY + pointer.y);
+                verify(entryBelowPointer > 1);
+                tryCompare(view, "currentIndex", entryBelowPointer);
+            }
+        }
+    }
+
     QtObject {
         id: fakeActivityModel
 
@@ -161,6 +237,12 @@ Item {
             tryVerify(() => activityListView.contentY > startY);
         }
 
+        function test_listViewIsTheOnlyTabStop()
+        {
+            verify(!activityList.activeFocusOnTab);
+            verify(activityListView.activeFocusOnTab);
+        }
+
         function test_liveActivityDoesNotResetViewport()
         {
             positionAtEnd();
@@ -255,6 +337,92 @@ Item {
             verify(fileDetailsButton);
             verify(fileDetailsButton.visible);
             compare(fileDetailsButton.Accessible.name, "Open file details");
+        }
+    }
+
+    QtObject {
+        id: emptyActivityModel
+
+        readonly property int count: 0
+        readonly property int maxActionButtons: 3
+    }
+
+    ActivityList {
+        id: keyboardActivityList
+
+        y: 600
+        width: 400
+        height: 300
+        model: fakeActivityModel
+    }
+
+    ActivityList {
+        id: emptyActivityList
+
+        y: 900
+        width: 400
+        height: 300
+        model: emptyActivityModel
+    }
+
+    SignalSpy {
+        id: activityItemClickedSpy
+
+        target: keyboardActivityList
+        signalName: "activityItemClicked"
+    }
+
+    TestCase {
+        name: "ActivityListKeyboard"
+        when: windowShown
+
+        property var view
+
+        function init()
+        {
+            // Windows of earlier tests can still be active.
+            testRoot.Window.window.requestActivate();
+            tryVerify(() => testRoot.Window.active);
+            view = findChild(keyboardActivityList, "activityListView");
+            verify(view);
+            tryCompare(view, "count", fakeActivityModel.count);
+            view.currentIndex = -1;
+            testRoot.forceActiveFocus();
+            verify(!view.activeFocus);
+        }
+
+        function test_enteringListFocusesEntry()
+        {
+            verify(view.activeFocusOnTab);
+            view.forceActiveFocus(Qt.TabFocusReason);
+            compare(view.currentIndex, 0);
+            tryVerify(() => view.currentItem !== null && view.currentItem.activeFocus);
+
+            keyClick(Qt.Key_Down);
+            compare(view.currentIndex, 1);
+            verify(view.currentItem.activeFocus);
+        }
+
+        function test_spaceActivatesFocusedEntry()
+        {
+            activityItemClickedSpy.clear();
+            view.forceActiveFocus(Qt.TabFocusReason);
+            tryVerify(() => view.currentItem !== null && view.currentItem.activeFocus);
+
+            keyClick(Qt.Key_Space);
+            compare(activityItemClickedSpy.count, 1);
+        }
+
+        // Without a tab stop, an empty activity list sounds the same as a broken one.
+        function test_emptyListIsNamedTabStop()
+        {
+            const emptyView = findChild(emptyActivityList, "activityListView");
+            verify(emptyView);
+            compare(emptyView.count, 0);
+            verify(emptyView.activeFocusOnTab);
+            compare(emptyView.Accessible.description, "No activities yet");
+            emptyView.forceActiveFocus(Qt.TabFocusReason);
+            compare(emptyView.currentIndex, -1);
         }
     }
 }
