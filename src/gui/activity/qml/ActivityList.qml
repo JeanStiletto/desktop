@@ -54,6 +54,14 @@ ScrollView {
 
         Accessible.role: Accessible.List
         Accessible.name: qsTr("Activity list")
+        Accessible.description: count === 0 ? placeholderLabel.text : ""
+        activeFocusOnTab: true
+        // Entering the list focuses an entry so screen readers announce it.
+        onActiveFocusChanged: {
+            if (activeFocus && currentIndex < 0 && count > 0) {
+                currentIndex = 0
+            }
+        }
 
         keyNavigationEnabled: true
         clip: true
@@ -61,12 +69,66 @@ ScrollView {
         currentIndex: -1
         interactive: true
 
+        // Entries also move under a resting pointer, for example when a menu closes or the list
+        // scrolls by keyboard. Hovering only makes an entry current after the pointer or the
+        // wheel was used, so it does not take the keyboard focus away from the entry the user is on.
+        property bool keyboardInUse: false
+        property point lastPointerPosition: Qt.point(-1, -1)
+
+        Keys.onPressed: event => {
+            keyboardInUse = true
+            event.accepted = false
+        }
+        Keys.onShortcutOverride: event => {
+            keyboardInUse = true
+            event.accepted = false
+        }
+
+        function makeHoveredEntryCurrent(index) {
+            // When we set the currentIndex the list view will scroll...
+            // unless we tamper with the preferred highlight points to stop this.
+            const savedPreferredHighlightBegin = preferredHighlightBegin
+            const savedPreferredHighlightEnd = preferredHighlightEnd
+            // Set overkill values to make sure no scroll happens when we hover with mouse
+            preferredHighlightBegin = -controlRoot.height
+            preferredHighlightEnd = controlRoot.height * 2
+
+            currentIndex = index
+
+            // Reset original values so keyboard navigation makes list view scroll
+            preferredHighlightBegin = savedPreferredHighlightBegin
+            preferredHighlightEnd = savedPreferredHighlightEnd
+
+            currentItem.forceActiveFocus()
+        }
+
+        HoverHandler {
+            onPointChanged: {
+                const position = point.scenePosition
+                if (position.x === activityList.lastPointerPosition.x && position.y === activityList.lastPointerPosition.y) {
+                    return
+                }
+                activityList.lastPointerPosition = position
+                if (activityList.keyboardInUse) {
+                    activityList.keyboardInUse = false
+                    // The entry under the pointer was hovered while the keyboard was still in use.
+                    const contentPosition = activityList.contentItem.mapFromItem(null, position.x, position.y)
+                    const index = activityList.indexAt(contentPosition.x, contentPosition.y)
+                    if (index >= 0) {
+                        activityList.makeHoveredEntryCurrent(index)
+                    }
+                }
+            }
+        }
+
         WheelHandler {
             target: null
             blocking: false
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
 
             onWheel: {
+                // The entry under the pointer becomes current after scrolling, also right after key presses.
+                activityList.keyboardInUse = false
                 if (controlRoot.scrollingToTop) {
                     controlRoot.scrollingToTop = false
                     activityList.cancelFlick()
@@ -123,22 +185,8 @@ ScrollView {
             activityModel: controlRoot.model
             iconSize: controlRoot.iconSize
             flickable: activityList
-            onHoveredChanged: if (hovered) {
-                // When we set the currentIndex the list view will scroll...
-                // unless we tamper with the preferred highlight points to stop this.
-                const savedPreferredHighlightBegin = activityList.preferredHighlightBegin;
-                const savedPreferredHighlightEnd = activityList.preferredHighlightEnd;
-                // Set overkill values to make sure no scroll happens when we hover with mouse
-                activityList.preferredHighlightBegin = -controlRoot.height;
-                activityList.preferredHighlightEnd = controlRoot.height * 2;
-
-                activityList.currentIndex = index
-
-                // Reset original values so keyboard navigation makes list view scroll
-                activityList.preferredHighlightBegin = savedPreferredHighlightBegin;
-                activityList.preferredHighlightEnd = savedPreferredHighlightEnd;
-
-                forceActiveFocus();
+            onHoveredChanged: if (hovered && !activityList.keyboardInUse) {
+                activityList.makeHoveredEntryCurrent(index)
             }
             onClicked: {
                 if (model.isCurrentUserFileActivity && model.openablePath) {
@@ -187,6 +235,7 @@ ScrollView {
             }
 
             EnforcedPlainTextLabel {
+               id: placeholderLabel
                width: parent.width
                text: qsTr("No activities yet")
                font.bold: true

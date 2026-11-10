@@ -94,7 +94,6 @@ WizardStyledWindow {
                 objectName: "activityList"
 
                 anchors.fill: parent
-                activeFocusOnTab: true
                 accentColor: root.account ? root.account.accentColor : Style.accentColor
                 model: root.activityModel
                 onOpenFile: Qt.openUrlExternally(filePath)
