@@ -26,13 +26,46 @@ ItemDelegate {
     readonly property bool isTalkReplyPossible: root.activityModel !== null && model.conversationToken !== ""
     property bool isTalkReplyOptionVisible: model.messageSent !== ""
 
+    readonly property var entryActions: activityContent.entryActions
+    //: Announced by screen readers on an activity entry. %n is the number of actions in the entry's context menu, e.g. "2 actions".
+    readonly property string actionsText: entryActions.length > 0 ? qsTr("%n action(s)", "", entryActions.length) : ""
+
     padding: Style.standardSpacing
     horizontalPadding: Style.standardSpacing * 2
 
+    function openActionsMenu() {
+        if (entryActions.length > 0) {
+            actionsMenu.popup(root, 0, root.height)
+        }
+    }
+
     Accessible.role: Accessible.ListItem
     Accessible.name: activityContent.accessibleText
-    Accessible.description: (model.path !== "" && model.displayPath !== "") ? qsTr("Open %1 locally").arg(model.displayPath) : ""
+    Accessible.description: [
+        (model.path !== "" && model.displayPath !== "") ? qsTr("Open %1 locally").arg(model.displayPath) : "",
+        actionsText
+    ].filter(text => text !== "").join(". ")
     Accessible.onPressAction: root.clicked()
+
+    ContextMenu.menu: entryActions.length > 0 ? actionsMenu : null
+
+    // Without a registered shortcut, Qt passes Shift+F10 on to Windows, which then also enters the
+    // window menu mode. Only enabled while the entry itself has focus, so a text field inside it
+    // keeps its own Shift+F10.
+    Shortcut {
+        objectName: "activityActionsShortcut"
+        sequence: "Shift+F10"
+        enabled: root.Window.activeFocusItem === root
+        onActivated: root.openActionsMenu()
+    }
+
+    ActivityItemContextMenu {
+        id: actionsMenu
+
+        objectName: "activityActionsMenu"
+        title: qsTr("Actions")
+        actions: root.entryActions
+    }
 
     ToolTip {
         popupType: Qt.platform.os === "windows" ? Popup.Item : Popup.Native
@@ -72,6 +105,8 @@ ItemDelegate {
 
         Loader {
             id: talkReplyTextFieldLoader
+
+            objectName: "talkReplyTextFieldLoader"
             active: root.isChatActivity && root.isTalkReplyPossible && model.messageSent === ""
             visible: root.isTalkReplyOptionVisible
 

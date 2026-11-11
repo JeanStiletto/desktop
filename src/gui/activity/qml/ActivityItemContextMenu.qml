@@ -6,27 +6,25 @@
 import QtQml
 import QtQuick
 import QtQuick.Controls
-import Style
 import "../../tray"
 
 AutoSizingMenu {
-    id: moreActionsButtonContextMenu
+    id: root
 
-    property int maxActionButtons: 0
+    // The actions as { text, trigger } objects.
+    property var actions: []
 
-    property var linksContextMenu: []
-
-    signal menuEntryTriggered(int index)
+    // Keyboard users land on the first action instead of the unnamed menu.
+    onOpened: currentIndex = 0
 
     Repeater {
-        id: moreActionsButtonContextMenuRepeater
-
-        model: moreActionsButtonContextMenu.linksContextMenu
+        model: root.actions
 
         delegate: MenuItem {
-            id: moreActionsButtonContextMenuEntry
-            text: model.modelData.label
-            onTriggered: menuEntryTriggered(model.modelData.actionIndex)
+            required property var modelData
+
+            text: modelData.text
+            onTriggered: modelData.trigger()
         }
     }
 }

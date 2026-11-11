@@ -30,6 +30,31 @@ RowLayout {
 
     readonly property string accessibleText: [activityTextTitle.text, activityTextInfo.text].filter(text => text !== "").join(", ")
 
+    // The entry's buttons as { text, trigger } objects for its context menu. The action links
+    // mirror the visibility rules of ActivityItemActions, whose buttons are created by a Repeater.
+    readonly property var entryActions: {
+        const actions = [];
+        if (!isFileActivityList && activityData.linksForActionButtons.length > 0) {
+            for (const link of activityData.linksForActionButtons) {
+                if (link.verb !== "REPLY") {
+                    actions.push({ text: link.label, trigger: () => activityActions.triggerAction(link.actionIndex) });
+                } else if (activityActions.talkReplyButtonVisible) {
+                    actions.push({ text: link.label, trigger: () => activityActions.showReplyField() });
+                }
+            }
+        }
+        if (fileDetailsButton.visible) {
+            actions.push({ text: fileDetailsButton.menu.fileDetailsAction.text, trigger: () => fileDetailsButton.menu.fileDetailsAction.trigger() });
+            if (fileDetailsButton.serverHasIntegration) {
+                actions.push({ text: fileDetailsButton.menu.fileActionsAction.text, trigger: () => fileDetailsButton.menu.fileActionsAction.trigger() });
+            }
+        }
+        if (dismissActionButton.visible) {
+            actions.push({ text: dismissActionButton.Accessible.name, trigger: () => root.dismissButtonClicked() });
+        }
+        return actions;
+    }
+
     property int iconSize: Style.trayListItemIconSize
 
     signal dismissButtonClicked()
@@ -184,6 +209,7 @@ RowLayout {
                     filePath: root.activityData.openablePath
                     serverHasIntegration: root.activityData.serverHasIntegration
                     visible: model.showFileDetails
+                    focusPolicy: Qt.NoFocus
 
                     onFileDetailsRequested: path => Systray.presentShareViewInTray(path)
                     onFileActionsRequested: path => Systray.presentFileActionsViewInSystray(path)
@@ -203,6 +229,7 @@ RowLayout {
                     icon.height: Style.activityListButtonIconSize
 
                     display: Button.IconOnly
+                    focusPolicy: Qt.NoFocus
                     Accessible.name: qsTr("Dismiss")
 
                     ToolTip {

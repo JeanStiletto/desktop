@@ -39,6 +39,8 @@ Repeater {
         Layout.alignment: Qt.AlignTop | Qt.AlignRight
 
         hoverEnabled: true
+        // Keyboard users reach the actions through the activity entry's context menu.
+        focusPolicy: Qt.NoFocus
         padding: Style.smallSpacing
         display: Button.TextOnly
 
