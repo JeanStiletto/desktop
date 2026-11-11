@@ -4,6 +4,7 @@
  */
 
 import QtQuick
+import QtQuick.Controls
 import QtTest
 import QtQuick.Window
 
@@ -286,6 +287,7 @@ Item {
             addActivity({ subject: "You missed a call" });
             addActivity({ subject: "Patrik sent you a message", message: "Hello" });
             addActivity({ type: "Activity", subject: "You changed report.odt", path: "/report.odt", displayPath: "report.odt", isDismissable: true, showFileDetails: true });
+            addActivity({ subject: "Patrik mentioned you", objectType: "chat", conversationToken: "token", isDismissable: true });
         }
     }
 
@@ -297,6 +299,7 @@ Item {
         model: accessibilityActivityModel
         delegate: ActivityItem {
             width: ListView.view.width
+            activityModel: fakeActivityModel
         }
     }
 
@@ -309,7 +312,7 @@ Item {
             return [
                 { tag: "subject only", index: 0, name: "You missed a call", description: "" },
                 { tag: "subject and message", index: 1, name: "Patrik sent you a message, Hello", description: "" },
-                { tag: "local file", index: 2, name: "You changed report.odt", description: "Open report.odt locally" }
+                { tag: "local file", index: 2, name: "You changed report.odt", description: "Open report.odt locally. 2 action(s)" }
             ];
         }
 
@@ -337,6 +340,61 @@ Item {
             verify(fileDetailsButton);
             verify(fileDetailsButton.visible);
             compare(fileDetailsButton.Accessible.name, "Open file details");
+        }
+
+        // The buttons of an entry are reached through its context menu, not as tab stops of their own.
+        function test_entryButtonsAreNotTabStops()
+        {
+            tryVerify(() => accessibilityActivityView.itemAtIndex(2) !== null);
+            const item = accessibilityActivityView.itemAtIndex(2);
+            compare(findChild(item, "dismissActionButton").focusPolicy, Qt.NoFocus);
+            compare(findChild(item, "fileDetailsButton").focusPolicy, Qt.NoFocus);
+        }
+
+        function test_contextMenuOffersEntryActions()
+        {
+            tryVerify(() => accessibilityActivityView.itemAtIndex(2) !== null);
+            const item = accessibilityActivityView.itemAtIndex(2);
+            const menu = item.ContextMenu.menu;
+            verify(menu);
+            compare(menu.count, 2);
+            compare(menu.itemAt(0).text, "File details");
+            compare(menu.itemAt(1).text, "Dismiss");
+            // An entry without actions has no menu.
+            compare(accessibilityActivityView.itemAtIndex(0).ContextMenu.menu, null);
+
+            testRoot.Window.window.requestActivate();
+            item.forceActiveFocus();
+            tryVerify(() => item.activeFocus);
+            keyClick(Qt.Key_F10, Qt.ShiftModifier);
+            tryCompare(menu, "opened", true);
+            compare(menu.parent, item);
+            compare(menu.x, 0);
+            compare(menu.y, item.height);
+            compare(menu.currentIndex, 0);
+            verify(menu.itemAt(0).activeFocus);
+            menu.close();
+            tryCompare(menu, "opened", false);
+        }
+
+        function test_textFieldInEntryKeepsShiftF10()
+        {
+            tryVerify(() => accessibilityActivityView.itemAtIndex(3) !== null);
+            const item = accessibilityActivityView.itemAtIndex(3);
+            const menu = item.ContextMenu.menu;
+            verify(menu);
+            item.isTalkReplyOptionVisible = true;
+            const replyField = findChild(item, "talkReplyTextFieldLoader").item;
+            verify(replyField);
+            tryVerify(() => replyField.visible);
+
+            // On the offscreen platform, a closed popup window of an earlier test stays the focus window.
+            testRoot.Window.window.requestActivate();
+            replyField.forceActiveFocus();
+            tryVerify(() => replyField.activeFocus);
+            keyClick(Qt.Key_F10, Qt.ShiftModifier);
+            verify(!menu.visible);
+            item.isTalkReplyOptionVisible = false;
         }
     }
 
@@ -401,6 +459,18 @@ Item {
             keyClick(Qt.Key_Down);
             compare(view.currentIndex, 1);
             verify(view.currentItem.activeFocus);
+        }
+
+        // Registering Shift+F10 keeps Qt from passing it on to Windows, which would enter the window menu mode.
+        function test_focusedEntryOwnsShiftF10()
+        {
+            view.forceActiveFocus(Qt.TabFocusReason);
+            tryVerify(() => view.currentItem !== null && view.currentItem.activeFocus);
+            const shortcut = findChild(view.currentItem, "activityActionsShortcut");
+            verify(shortcut);
+            compare(shortcut.sequence, "Shift+F10");
+            verify(shortcut.enabled);
+            verify(!findChild(view.itemAtIndex(1), "activityActionsShortcut").enabled);
         }
 
         function test_spaceActivatesFocusedEntry()
