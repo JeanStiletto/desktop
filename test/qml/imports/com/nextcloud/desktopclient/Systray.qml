@@ -8,6 +8,9 @@ pragma Singleton
 import QtQml
 
 QtObject {
+    property bool useNormalWindow: true
+
+    function openUrlInBrowser(url) {}
     function createResolveConflictsDialog(conflicts) {}
     function openSettingsForSandboxReapproval() {}
     function presentFileActionsViewInSystray(path) {}
