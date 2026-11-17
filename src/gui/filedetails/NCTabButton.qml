@@ -12,6 +12,8 @@ import "../tray"
 Basic.TabButton {
     id: tabButton
 
+    // Only the current tab is a tab stop; the arrow keys move between tabs, as in native tab lists.
+    focusPolicy: checked ? Qt.StrongFocus : Qt.ClickFocus
     padding: Style.extraSmallSpacing
     leftPadding: Math.max(Style.standardSpacing, (Style.segmentedTabMinimumWidth - implicitContentWidth) / 2)
     rightPadding: leftPadding

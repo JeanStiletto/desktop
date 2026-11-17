@@ -521,25 +521,25 @@ private Q_SLOTS:
         const auto fileDetailsWindow = openReport(fakeFolder);
         QVERIFY(fileDetailsWindow);
 
-        const auto swipeView = fileDetailsWindow->findChild<QQuickItem *>(u"fileDetailsSwipeView"_s);
+        const auto pageStack = fileDetailsWindow->findChild<QQuickItem *>(u"fileDetailsPageStack"_s);
         const auto activityTab = fileDetailsWindow->findChild<QQuickItem *>(u"fileDetailsActivityTab"_s);
         const auto sharingTab = fileDetailsWindow->findChild<QQuickItem *>(u"fileDetailsSharingTab"_s);
-        QVERIFY(swipeView);
+        QVERIFY(pageStack);
         QVERIFY(activityTab);
         QVERIFY(sharingTab);
 
         QVERIFY(sharingTab->property("visible").toBool());
 
-        QCOMPARE(swipeView->property("currentIndex").toInt(), 0);
+        QCOMPARE(pageStack->property("currentIndex").toInt(), 0);
         QVERIFY(activityTab->property("checked").toBool());
 
         QVERIFY(QMetaObject::invokeMethod(sharingTab, "click"));
-        QCOMPARE(swipeView->property("currentIndex").toInt(), 1);
+        QCOMPARE(pageStack->property("currentIndex").toInt(), 1);
         QVERIFY(sharingTab->property("checked").toBool());
         QVERIFY(!activityTab->property("checked").toBool());
 
         QVERIFY(QMetaObject::invokeMethod(activityTab, "click"));
-        QCOMPARE(swipeView->property("currentIndex").toInt(), 0);
+        QCOMPARE(pageStack->property("currentIndex").toInt(), 0);
         QVERIFY(activityTab->property("checked").toBool());
         QVERIFY(!sharingTab->property("checked").toBool());
     }

@@ -21,7 +21,7 @@ Page {
     property var accountState: ({})
     property string localPath: ""
 
-    // Pad the header and rows individually so the swipe area spans the window.
+    // Pad the header and rows individually so the page area spans the window.
     property int intendedPadding: Style.standardSpacing * 2
     property int iconSize: 32
     property StackView rootStackView: StackView {}
@@ -183,9 +183,10 @@ Page {
             }
         }
 
+        // The tab bar owns the current index: its arrow key navigation changes it directly.
         Basic.TabBar {
             id: viewBar
-            currentIndex: swipeView.currentIndex
+            objectName: "fileDetailsTabBar"
 
             Layout.leftMargin: root.intendedPadding
             Layout.rightMargin: root.intendedPadding
@@ -215,16 +216,13 @@ Page {
         }
     }
 
-    SwipeView {
-        id: swipeView
-        objectName: "fileDetailsSwipeView"
+    // Only the current page is in the tab order.
+    StackLayout {
+        objectName: "fileDetailsPageStack"
 
         anchors.fill: parent
         clip: true
         currentIndex: viewBar.currentIndex
-        interactive: root.fileDetails.sharingAvailable
-        // Only a container for the pages of the tab bar above; it is not a tab list of its own.
-        Accessible.role: Accessible.Pane
 
         FileActivityView {
             accountState: root.accountState
