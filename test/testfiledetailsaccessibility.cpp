@@ -12,16 +12,15 @@
 #include "gui/filedetails/sharemodel.h"
 #include "gui/filedetails/sortedsharemodel.h"
 #include "gui/sharee.h"
-#include "gui/systray.h"
+#include "gui/tray/svgimageprovider.h"
 #include "gui/tray/usermodel.h"
 #include "theme.h"
 
-#include <QAccessible>
-#include <QQmlApplicationEngine>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlExpression>
+#include <QQuickItem>
 #include <QStandardPaths>
 #include <QTest>
 
@@ -39,6 +38,10 @@ class TestFileDetailsAccessibility : public QObject
     Q_OBJECT
 
 private:
+    // Own engine, destroyed in cleanupTestCase(): images still loading when QApplication is
+    // destroyed would abort the process, and the tray engine outlives the application.
+    std::unique_ptr<QQmlEngine> _engine;
+
     // Reads a QML Accessible attached property of an item, e.g. "name" or "role".
     static QString accessibleProperty(QObject *object, const QString &property)
     {
@@ -70,8 +73,16 @@ private Q_SLOTS:
         qmlRegisterType<SortedShareModel>("com.nextcloud.desktopclient", 1, 0, "SortedShareModel");
         qmlRegisterUncreatableType<Sharee>("com.nextcloud.desktopclient", 1, 0, "sharee", u"Access to Type enum"_s);
 
-        Systray::instance()->createTrayEngine();
-        QVERIFY(Systray::instance()->trayEngine());
+        // Same import paths and icon provider as Systray::createTrayEngine().
+        _engine = std::make_unique<QQmlEngine>();
+        _engine->addImportPath(QCoreApplication::applicationDirPath() + u"/qml"_s);
+        _engine->addImportPath(u"qrc:/qml/theme"_s);
+        _engine->addImageProvider(u"svgimage-custom-color"_s, new Ui::SvgImageProvider);
+    }
+
+    void cleanupTestCase()
+    {
+        _engine.reset();
     }
 
     void namesShareLinkButtons_data()
@@ -92,7 +103,7 @@ private Q_SLOTS:
         QFETCH(QString, buttonObjectName);
         QFETCH(QString, expectedName);
 
-        const auto engine = Systray::instance()->trayEngine();
+        const auto engine = _engine.get();
         QQmlComponent component(engine, QUrl(u"qrc:/qml/src/gui/filedetails/ShareDelegate.qml"_s));
         QVERIFY2(!component.isError(), qPrintable(component.errorString()));
 
@@ -125,7 +136,7 @@ private Q_SLOTS:
     {
         QFETCH(QString, componentUrl);
 
-        QQmlComponent component(Systray::instance()->trayEngine(), QUrl(componentUrl));
+        QQmlComponent component(_engine.get(), QUrl(componentUrl));
         QVERIFY2(!component.isError(), qPrintable(component.errorString()));
         const auto input = std::unique_ptr<QObject>(component.create());
         QVERIFY2(input, qPrintable(component.errorString()));
@@ -137,7 +148,7 @@ private Q_SLOTS:
 
     void namesShareeSearchField()
     {
-        QQmlComponent component(Systray::instance()->trayEngine(), QUrl(u"qrc:/qml/src/gui/filedetails/ShareeSearchField.qml"_s));
+        QQmlComponent component(_engine.get(), QUrl(u"qrc:/qml/src/gui/filedetails/ShareeSearchField.qml"_s));
         QVERIFY2(!component.isError(), qPrintable(component.errorString()));
         const auto field = std::unique_ptr<QObject>(component.create());
         QVERIFY2(field, qPrintable(component.errorString()));
@@ -168,7 +179,7 @@ private Q_SLOTS:
         QFETCH(QString, fieldObjectName);
         QFETCH(QString, expectedName);
 
-        QQmlComponent component(Systray::instance()->trayEngine(), QUrl(u"qrc:/qml/src/gui/filedetails/ShareDetailsPage.qml"_s));
+        QQmlComponent component(_engine.get(), QUrl(u"qrc:/qml/src/gui/filedetails/ShareDetailsPage.qml"_s));
         QVERIFY2(!component.isError(), qPrintable(component.errorString()));
         const auto page = std::unique_ptr<QObject>(component.create());
         QVERIFY2(page, qPrintable(component.errorString()));
@@ -178,21 +189,49 @@ private Q_SLOTS:
         QCOMPARE(accessibleProperty(field, u"name"_s), expectedName);
     }
 
-    void exposesPagesAsPaneAndNamesCloseButton()
+    void namesCloseButton()
     {
-        QQmlComponent component(Systray::instance()->trayEngine(), QUrl(u"qrc:/qml/src/gui/filedetails/FileDetailsPage.qml"_s));
+        QQmlComponent component(_engine.get(), QUrl(u"qrc:/qml/src/gui/filedetails/FileDetailsPage.qml"_s));
         QVERIFY2(!component.isError(), qPrintable(component.errorString()));
         const auto page = std::unique_ptr<QObject>(component.createWithInitialProperties({{u"showCloseButton"_s, true}}));
         QVERIFY2(page, qPrintable(component.errorString()));
 
-        // The swipe view only holds the pages of the tab bar; it must not be announced as a second tab list.
-        const auto swipeView = page->findChild<QObject *>(u"fileDetailsSwipeView"_s);
-        QVERIFY(swipeView);
-        QCOMPARE(accessibleProperty(swipeView, u"role"_s).toInt(), int(QAccessible::Pane));
-
         const auto closeButton = page->findChild<QObject *>(u"fileDetailsCloseButton"_s);
         QVERIFY(closeButton);
         QCOMPARE(accessibleProperty(closeButton, u"name"_s), u"Close"_s);
+    }
+
+    void pagesFollowTabBar()
+    {
+        QQmlComponent component(_engine.get(), QUrl(u"qrc:/qml/src/gui/filedetails/FileDetailsPage.qml"_s));
+        QVERIFY2(!component.isError(), qPrintable(component.errorString()));
+        const auto page = std::unique_ptr<QObject>(component.create());
+        QVERIFY2(page, qPrintable(component.errorString()));
+
+        // Only the page selected in the tab bar may be visible: controls of hidden pages would
+        // otherwise stay in the tab order.
+        const auto pageStack = qobject_cast<QQuickItem *>(page->findChild<QObject *>(u"fileDetailsPageStack"_s));
+        QVERIFY(pageStack);
+        const auto pages = pageStack->childItems();
+        QCOMPARE(pages.size(), 2);
+
+        // The tab bar's arrow key navigation only changes its current index, so the pages must follow it.
+        // Only the current tab is a tab stop; the arrow keys reach the other one.
+        const auto tabBar = page->findChild<QObject *>(u"fileDetailsTabBar"_s);
+        QVERIFY(tabBar);
+        for (const auto currentIndex : {0, 1}) {
+            tabBar->setProperty("currentIndex", currentIndex);
+            QCOMPARE(pages.at(currentIndex)->isVisible(), true);
+            QCOMPARE(pages.at(1 - currentIndex)->isVisible(), false);
+
+            QQuickItem *currentTab = nullptr;
+            QMetaObject::invokeMethod(tabBar, "itemAt", qReturnArg(currentTab), currentIndex);
+            QQuickItem *otherTab = nullptr;
+            QMetaObject::invokeMethod(tabBar, "itemAt", qReturnArg(otherTab), 1 - currentIndex);
+            QVERIFY(currentTab && otherTab);
+            QVERIFY(currentTab->property("focusPolicy").toInt() & Qt::TabFocus);
+            QVERIFY(!(otherTab->property("focusPolicy").toInt() & Qt::TabFocus));
+        }
     }
 };
 

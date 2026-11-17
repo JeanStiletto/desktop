@@ -544,6 +544,34 @@ private Q_SLOTS:
         QVERIFY(!sharingTab->property("checked").toBool());
     }
 
+    // The page containers have no name; screen reader users would hear an empty Tab stop.
+    void tabKeySkipsPageContainersAndUnselectedTab()
+    {
+        FakeFolder fakeFolder{FileInfo{}};
+        const auto cleanup = setUpReportFolder(fakeFolder);
+        const auto fileDetailsWindow = openReport(fakeFolder);
+        QVERIFY(fileDetailsWindow);
+        fileDetailsWindow->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(fileDetailsWindow));
+
+        const auto activityTab = fileDetailsWindow->findChild<QQuickItem *>(u"fileDetailsActivityTab"_s);
+        const auto sharingTab = fileDetailsWindow->findChild<QQuickItem *>(u"fileDetailsSharingTab"_s);
+        QVERIFY(activityTab && sharingTab);
+
+        for (const auto selectedTab : {activityTab, sharingTab}) {
+            QVERIFY(QMetaObject::invokeMethod(selectedTab, "click"));
+            selectedTab->forceActiveFocus(Qt::TabFocusReason);
+            for (auto i = 0; i < 10; ++i) {
+                QTest::keyClick(fileDetailsWindow, Qt::Key_Tab);
+                const auto focusItem = fileDetailsWindow->activeFocusItem();
+                QVERIFY(focusItem);
+                QVERIFY(focusItem != (selectedTab == activityTab ? sharingTab : activityTab));
+                const auto className = QString::fromLatin1(focusItem->metaObject()->className());
+                QVERIFY2(!className.startsWith("FileActivityView"_L1) && className != "QQuickLoader"_L1, qPrintable(className));
+            }
+        }
+    }
+
     void headerFallsBackToFileIconAndFollowsPalette()
     {
         FakeFolder fakeFolder{FileInfo{}};
