@@ -99,7 +99,9 @@ ApplicationWindow {
 
                 Button {
                     id: closeButton
+                    objectName: "fileActionsCloseButton"
                     flat: true
+                    Accessible.name: qsTr("Close")
                     padding: Style.extraSmallSpacing
                     spacing: 0
                     icon.source: "image://svgimage-custom-color/close.svg/" + palette.windowText
@@ -108,15 +110,16 @@ ApplicationWindow {
                     Layout.alignment: Qt.AlignTop | Qt.AlignRight
                     Layout.rightMargin: Style.extraSmallSpacing
                     Layout.topMargin: Style.extraSmallSpacing
-                    onClicked: root.close()
                     background: Rectangle {
                         color: "transparent"
                         radius: root.windowRadius
-                        border.width: closeButton.hovered ? Style.trayWindowBorderWidth : 0
+                        border.width: closeButton.hovered || closeButton.visualFocus ? Style.trayWindowBorderWidth : 0
                         border.color: palette.dark
                         anchors.fill: parent
                         Layout.margins: Style.extraSmallSpacing
                     }
+
+                    onClicked: root.close()
                 }
             }
 
@@ -129,11 +132,21 @@ ApplicationWindow {
 
             ListView {
                 id: fileActionsView
+                objectName: "fileActionsView"
                 model: fileActionModel
+                Accessible.role: Accessible.List
+                Accessible.name: qsTr("Actions")
+                activeFocusOnTab: true
+                keyNavigationEnabled: true
                 clip: true
                 spacing: Style.trayHorizontalMargin
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                onActiveFocusChanged: {
+                    if (activeFocus && currentIndex < 0 && count > 0) {
+                        currentIndex = 0
+                    }
+                }
                 delegate: ItemDelegate {
                     id: fileActionsDelegate
 
@@ -161,7 +174,7 @@ ApplicationWindow {
                     background: Rectangle {
                         color: "transparent"
                         radius: root.windowRadius
-                        border.width: fileActionsDelegate.hovered ? Style.trayWindowBorderWidth : 0
+                        border.width: fileActionsDelegate.hovered || fileActionsDelegate.activeFocus ? Style.trayWindowBorderWidth : 0
                         border.color: palette.dark
                         anchors.margins: Style.standardSpacing
                         height: parent.height
@@ -174,7 +187,10 @@ ApplicationWindow {
 
             Button {
                 id: responseButton
+                objectName: "fileActionsResponseButton"
                 visible: responseText.text !== ""
+                // The label is shown as rich text and can come from the server; screen readers would read its tags.
+                Accessible.name: fileActionModel.responseLabel.replace(/<[^>]*>/g, "")
                 flat: true
                 Layout.fillWidth: true
                 implicitHeight: responseContent.implicitHeight
@@ -222,14 +238,13 @@ ApplicationWindow {
                     }
                 }
 
-                MouseArea {
-                    id: responseArea
-                    anchors.fill: parent
+                HoverHandler {
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        Systray.openUrlInBrowser(fileActionModel.responseUrl)
-                        root.close()
-                    }
+                }
+
+                onClicked: {
+                    Systray.openUrlInBrowser(fileActionModel.responseUrl)
+                    root.close()
                 }
             }
         }
