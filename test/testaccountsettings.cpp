@@ -23,10 +23,13 @@
 #include <QLabel>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QTreeView>
 #include <QVBoxLayout>
+#include <QWizard>
 
 #include "account.h"
 #include "foldermantestutils.h"
+#include "folderstatusdelegate.h"
 #include "logger.h"
 #include "syncenginetestutils.h"
 #include "testhelper.h"
@@ -285,6 +288,40 @@ private Q_SLOTS:
         account->setCapabilities(shortcutCapabilities(false, false));
         QVERIFY(userStatusButton->isHidden());
         QVERIFY(assistantButton->isHidden());
+    }
+
+    void test_addFolderRowOpensFolderWizardWithEnter()
+    {
+        auto account = accountWithFakeNetworkAccessManager();
+        auto accountState = FakeAccountState(account);
+        AccountSettings settings(&accountState);
+
+        const auto folderList = settings.findChild<QTreeView *>(QStringLiteral("_folderList"));
+        QVERIFY(folderList);
+        const auto model = folderList->model();
+        const auto addFolderRow = model->index(model->rowCount() - 1, 0);
+        QVERIFY(addFolderRow.data(FolderStatusDelegate::AddButton).toBool());
+        QVERIFY(addFolderRow.flags() & Qt::ItemIsEnabled);
+
+        folderList->setCurrentIndex(addFolderRow);
+        QTest::keyClick(folderList, Qt::Key_Return);
+
+        const auto folderWizard = settings.findChild<QWizard *>();
+        QVERIFY(folderWizard);
+        folderWizard->reject();
+    }
+
+    void test_linksInStatusLabelsAreReachableByKeyboard()
+    {
+        auto account = Account::create();
+        auto accountState = FakeAccountState(account);
+        AccountSettings settings(&accountState);
+
+        for (const auto objectName : {"connectLabel", "selectiveSyncNotification"}) {
+            const auto label = settings.findChild<QLabel *>(QString::fromLatin1(objectName));
+            QVERIFY2(label, objectName);
+            QVERIFY2(label->textInteractionFlags() & Qt::LinksAccessibleByKeyboard, objectName);
+        }
     }
 
     void test_accountShortcutButtonsEmitAccountSpecificRequests()

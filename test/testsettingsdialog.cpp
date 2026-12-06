@@ -16,6 +16,7 @@
 #include "systray.h"
 
 #include <QAbstractButton>
+#include <QAccessible>
 #include <QAction>
 #include <QApplication>
 #include <QContextMenuEvent>
@@ -37,6 +38,8 @@
 
 #include <algorithm>
 #include <memory>
+
+using namespace Qt::StringLiterals;
 
 class TestSettingsDialog : public QObject
 {
@@ -377,6 +380,37 @@ private Q_SLOTS:
 
         moveToTrashSwitch->setChecked(false);
         QVERIFY(banner->isHidden());
+    }
+
+    void namesSettingsControlsForScreenReaders_data()
+    {
+        QTest::addColumn<QString>("objectName");
+        QTest::addColumn<QString>("expectedName");
+
+        QTest::newRow("new folder limit") << u"newFolderLimitSpinBox"_s << u"Size limit for new folders in MB"_s;
+        QTest::newRow("server poll interval") << u"remotePollIntervalSpinBox"_s << u"Server poll interval"_s;
+        QTest::newRow("update channel") << u"updateChannel"_s << u"Update channel"_s;
+    }
+
+    void namesSettingsControlsForScreenReaders()
+    {
+        QFETCH(QString, objectName);
+        QFETCH(QString, expectedName);
+
+        OCC::SettingsDialog dialog(nullptr);
+        const auto widget = dialog.findChild<QWidget *>(objectName);
+        QVERIFY(widget);
+        const auto accessible = QAccessible::queryAccessibleInterface(widget);
+        QVERIFY(accessible);
+        QCOMPARE(accessible->text(QAccessible::Name), expectedName);
+    }
+
+    void updateLinkIsReachableByKeyboard()
+    {
+        OCC::SettingsDialog dialog(nullptr);
+        const auto updateStateLabel = dialog.findChild<QLabel *>(u"updateStateLabel"_s);
+        QVERIFY(updateStateLabel);
+        QVERIFY(updateStateLabel->textInteractionFlags() & Qt::LinksAccessibleByKeyboard);
     }
 };
 

@@ -9,6 +9,7 @@
 
 #include <QtTest>
 
+#include <QAccessible>
 #include <QLineEdit>
 #include <QRadioButton>
 #include <QWidget>
@@ -157,6 +158,34 @@ private Q_SLOTS:
         QVERIFY(systemProxyRadioButton->isChecked());
         QVERIFY(!manualProxyRadioButton->isChecked());
         QVERIFY(hostLineEdit->text().isEmpty());
+    }
+
+    void namesProxyFieldsForScreenReaders_data()
+    {
+        QTest::addColumn<QString>("objectName");
+        QTest::addColumn<QString>("expectedName");
+
+        QTest::newRow("type") << u"typeComboBox"_s << u"Proxy type"_s;
+        QTest::newRow("host") << u"hostLineEdit"_s << u"Host"_s;
+        QTest::newRow("port") << u"portSpinBox"_s << u"Proxy port"_s;
+        QTest::newRow("user") << u"userLineEdit"_s << u"Username for proxy server"_s;
+        QTest::newRow("password") << u"passwordLineEdit"_s << u"Password for proxy server"_s;
+    }
+
+    void namesProxyFieldsForScreenReaders()
+    {
+        QFETCH(QString, objectName);
+        QFETCH(QString, expectedName);
+
+        auto account = Account::create();
+        account->setUrl(QUrl(u"https://example.com"_s));
+        NetworkSettings settings(account);
+
+        const auto widget = settings.findChild<QWidget *>(objectName);
+        QVERIFY(widget);
+        const auto accessible = QAccessible::queryAccessibleInterface(widget);
+        QVERIFY(accessible);
+        QCOMPARE(accessible->text(QAccessible::Name), expectedName);
     }
 };
 
