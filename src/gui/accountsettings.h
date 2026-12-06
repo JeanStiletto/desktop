@@ -154,6 +154,10 @@ private Q_SLOTS:
 
 private:
     bool event(QEvent *) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+    /// Handles Return/Enter on a folder list row; returns false if the row has no keyboard action.
+    bool activateFolderListRow(const QModelIndex &index);
+    void showFolderErrors(const QModelIndex &index);
     QAction *addActionToEncryptionMessage(const QString &actionTitle, const QString &actionId);
 
     void setupE2eEncryptionMessage();

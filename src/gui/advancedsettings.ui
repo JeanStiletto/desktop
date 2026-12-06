@@ -56,6 +56,9 @@
         </item>
         <item>
          <widget class="QSpinBox" name="newFolderLimitSpinBox">
+          <property name="accessibleName">
+           <string>Size limit for new folders in MB</string>
+          </property>
           <property name="maximum">
            <number>999999</number>
           </property>
@@ -191,6 +194,9 @@
           <widget class="QLabel" name="remotePollIntervalLabel">
            <property name="text">
             <string>Server poll interval</string>
+          </property>
+          <property name="buddy">
+           <cstring>remotePollIntervalSpinBox</cstring>
           </property>
          </widget>
         </item>

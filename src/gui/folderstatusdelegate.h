@@ -55,13 +55,15 @@ public:
     static QRect sandboxButtonRect(QRect errorBannerRect);
     static int rootFolderHeightWithoutErrors(const QFontMetrics &fm, const QFontMetrics &aliasFm);
 
+    /** @brief Label of the "add folder" button row, also used as its accessible name. */
+    static QString addFolderText();
+
 public Q_SLOTS:
     void slotStyleChanged();
 
 private:
     void customizeStyle();
 
-    static QString addFolderText();
     QPersistentModelIndex _pressedIndex;
 
     QIcon _iconMore;

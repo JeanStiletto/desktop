@@ -49,6 +49,7 @@
 #include <QFrame>
 #include <QIcon>
 #include <QJsonDocument>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QLabel>
 #include <QListWidgetItem>
@@ -287,6 +288,7 @@ AccountSettings::AccountSettings(AccountState *accountState, QWidget *parent)
     _ui->_folderList->setMouseTracking(true);
     _ui->_folderList->setAttribute(Qt::WA_Hover, true);
     _ui->_folderList->installEventFilter(mouseCursorChanger);
+    _ui->_folderList->installEventFilter(this);
 
     connect(this, &AccountSettings::removeAccountFolders,
             AccountManager::instance(), &AccountManager::removeAccountFolders);
@@ -837,15 +839,7 @@ void AccountSettings::slotFolderListClicked(const QModelIndex &indx)
             return;
         }
         if (FolderStatusDelegate::errorsListRect(treeView->visualRect(indx)).contains(pos)) {
-#ifdef Q_OS_MACOS
-            const auto alias = _model->data(indx, FolderStatusDelegate::FolderAliasRole).toString();
-            auto *folder = FolderMan::instance()->folder(alias);
-            if (folder && folder->needsSandboxBookmark()) {
-                slotFixSandboxBookmark(folder);
-                return;
-            }
-#endif
-            Q_EMIT showIssuesList(_accountState);
+            showFolderErrors(indx);
             return;
         }
 
@@ -855,6 +849,50 @@ void AccountSettings::slotFolderListClicked(const QModelIndex &indx)
             _ui->_folderList->setExpanded(indx, expanded);
         }
     }
+}
+
+void AccountSettings::showFolderErrors(const QModelIndex &index)
+{
+#ifdef Q_OS_MACOS
+    const auto alias = _model->data(index, FolderStatusDelegate::FolderAliasRole).toString();
+    auto *folder = FolderMan::instance()->folder(alias);
+    if (folder && folder->needsSandboxBookmark()) {
+        slotFixSandboxBookmark(folder);
+        return;
+    }
+#else
+    Q_UNUSED(index)
+#endif
+    Q_EMIT showIssuesList(_accountState);
+}
+
+bool AccountSettings::eventFilter(QObject *watched, QEvent *event)
+{
+    // Keyboard counterpart of slotFolderListClicked, which only reacts to clicks on parts of a row.
+    if (watched == _ui->_folderList && event->type() == QEvent::KeyPress) {
+        const auto keyEvent = static_cast<QKeyEvent *>(event);
+        const auto isEnterKey = keyEvent->key() == Qt::Key_Return || keyEvent->key() == Qt::Key_Enter;
+        if (isEnterKey && (keyEvent->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier && !keyEvent->isAutoRepeat()) {
+            return activateFolderListRow(_ui->_folderList->currentIndex());
+        }
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
+bool AccountSettings::activateFolderListRow(const QModelIndex &index)
+{
+    if (index.data(FolderStatusDelegate::AddButton).toBool()) {
+        if (index.flags() & Qt::ItemIsEnabled) {
+            slotAddFolder();
+        }
+        return true;
+    }
+
+    if (_model->classify(index) == FolderStatusModel::RootFolder && !index.data(FolderStatusDelegate::FolderErrorMsg).toStringList().isEmpty()) {
+        showFolderErrors(index);
+        return true;
+    }
+    return false;
 }
 
 void AccountSettings::slotAddFolder()

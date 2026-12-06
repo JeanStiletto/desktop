@@ -172,6 +172,8 @@ void SslButton::updateAccountState(AccountState *accountState)
         setIcon(QIcon(QLatin1String(":/client/theme/lock-broken.svg")));
         setToolTip(tr("This connection is NOT secure as it is not encrypted.\n"));
     }
+    // Icon-only button: screen readers do not announce the tooltip as its name.
+    setAccessibleName(toolTip().trimmed());
 }
 
 void SslButton::slotUpdateMenu()

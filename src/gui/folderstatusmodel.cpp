@@ -149,7 +149,9 @@ QVariant FolderStatusModel::data(const QModelIndex &index, int role) const
     case AddButton: {
         if (role == FolderStatusDelegate::AddButton) {
             return true;
-        } else if (role == Qt::ToolTipRole) {
+        } else if (role == Qt::AccessibleTextRole) {
+            return FolderStatusDelegate::addFolderText();
+        } else if (role == Qt::ToolTipRole || role == Qt::AccessibleDescriptionRole) {
             if (!_accountState->isConnected()) {
                 return tr("You need to be connected to add a folder");
             }
@@ -276,6 +278,18 @@ QVariant FolderStatusModel::data(const QModelIndex &index, int role) const
 #else
         return false;
 #endif
+    // The row is custom painted and has no display text: name it after the visible header and path.
+    case Qt::AccessibleTextRole:
+        return u"%1, %2"_s.arg(folder->shortGuiRemotePathOrAppName(), folder->shortGuiLocalPath());
+    case Qt::AccessibleDescriptionRole: {
+        // The first tooltip line is the sync status or, while syncing, the progress.
+        auto parts = QStringList{data(index, Qt::ToolTipRole).toString().section(QLatin1Char('\n'), 0, 0)};
+        parts += data(index, FolderStatusDelegate::FolderConflictMsg).toStringList();
+        parts += data(index, FolderStatusDelegate::FolderErrorMsg).toStringList();
+        parts += data(index, FolderStatusDelegate::FolderInfoMsg).toStringList();
+        parts.removeAll(QString());
+        return parts.join(QLatin1Char('\n'));
+    }
     case Qt::ToolTipRole: {
         if (!progress.isNull()) {
             // e.g. 13 seconds left, 500 MB of 1 GB, file 3 of 6
